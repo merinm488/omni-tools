@@ -25,6 +25,11 @@ import { Icon } from '@iconify/react';
 import { Mode } from 'components/App';
 import { useTranslation } from 'react-i18next';
 
+const HolmAccountMenu =
+  import.meta.env.VITE_HOLM_SIGN_IN === 'true'
+    ? React.lazy(() => import('./HolmAccountMenu'))
+    : null;
+
 interface NavbarProps {
   mode: Mode;
   onChangeMode: () => void;
@@ -166,6 +171,25 @@ const Navbar: React.FC<NavbarProps> = ({
     </List>
   );
 
+  const accountMenu = HolmAccountMenu ? (
+    <React.Suspense fallback={null}>
+      <HolmAccountMenu />
+    </React.Suspense>
+  ) : null;
+  const drawerButton = (
+    <IconButton
+      color="inherit"
+      onClick={toggleDrawer(true)}
+      sx={{
+        '&:hover': {
+          backgroundColor: theme.palette.primary.main
+        }
+      }}
+    >
+      <MenuIcon />
+    </IconButton>
+  );
+
   return (
     <AppBar
       position="static"
@@ -213,17 +237,14 @@ const Navbar: React.FC<NavbarProps> = ({
         </Stack>
         {isMobile ? (
           <>
-            <IconButton
-              color="inherit"
-              onClick={toggleDrawer(true)}
-              sx={{
-                '&:hover': {
-                  backgroundColor: theme.palette.primary.main
-                }
-              }}
-            >
-              <MenuIcon />
-            </IconButton>
+            {accountMenu ? (
+              <Stack direction="row" alignItems="center">
+                {accountMenu}
+                {drawerButton}
+              </Stack>
+            ) : (
+              drawerButton
+            )}
             <Drawer
               anchor="right"
               open={drawerOpen}
@@ -255,6 +276,7 @@ const Navbar: React.FC<NavbarProps> = ({
               </Button>
             ))}
             {buttons}
+            {accountMenu}
           </Stack>
         )}
       </Toolbar>

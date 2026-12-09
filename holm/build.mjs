@@ -1,25 +1,36 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, cp, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 
 const app = new URL('./', import.meta.url);
 const root = new URL('../', app);
 const dist = new URL('dist/', root);
-const web = new URL('web/', app);
-const staging = new URL('web.staging/', app);
 const args = process.argv.slice(2);
-const compact = args[0] === '--omit-unused-onnx-fallback';
-if (args.length !== (compact ? 1 : 0)) {
-  throw new Error('Usage: node holm/build.mjs [--omit-unused-onnx-fallback]');
+const compact = args.includes('--omit-unused-onnx-fallback');
+const signIn = args.includes('--enable-sign-in');
+if (args.length !== Number(compact) + Number(signIn)) {
+  throw new Error('Usage: node holm/build.mjs [--omit-unused-onnx-fallback] [--enable-sign-in]');
 }
+const output = signIn ? new URL('holm-sign-in/', root) : new URL('web/', app);
+const staging = signIn ? new URL('holm-sign-in.staging/', root) : new URL('web.staging/', app);
+const stagedWeb = signIn ? new URL('web/', staging) : staging;
 
-execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+execFileSync('npm', ['run', 'build'], {
+  cwd: root,
+  stdio: 'inherit',
+  env: { ...process.env, VITE_HOLM_SIGN_IN: String(signIn) }
+});
 await rm(staging, { recursive: true, force: true });
 try {
-  await cp(dist, staging, { recursive: true });
+  await cp(dist, stagedWeb, { recursive: true });
   if (compact) await omitUnusedOnnxFallback();
-  await copyFile(new URL('LICENSE', root), new URL('omnitools-license.txt', staging));
-  await rm(web, { recursive: true, force: true });
-  await rename(staging, web);
+  await copyFile(new URL('LICENSE', root), new URL('omnitools-license.txt', stagedWeb));
+  if (signIn) {
+    await mkdir(new URL('api/', staging));
+    await copyFile(new URL('session.mjs', app), new URL('api/main.js', staging));
+    await copyFile(new URL('holm.json', app), new URL('holm.json', staging));
+  }
+  await rm(output, { recursive: true, force: true });
+  await rename(staging, output);
 } finally {
   await rm(staging, { recursive: true, force: true });
 }
@@ -36,7 +47,7 @@ async function omitUnusedOnnxFallback() {
       throw new Error(`Recheck ONNX fallback before compact packaging: ${name} is ${installed}`);
     }
   }
-  const assets = new URL('assets/', staging);
+  const assets = new URL('assets/', stagedWeb);
   const binaries = (await readdir(assets)).filter((file) =>
     /^ort-wasm-simd-threaded\.jsep-[\w-]+\.wasm$/.test(file)
   );

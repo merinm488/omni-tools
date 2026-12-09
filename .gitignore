@@ -1,5 +1,7 @@
 dist
 dist-ssr
+/holm-sign-in/
+/holm-sign-in.staging/
 *.local
 
 # dependencies
