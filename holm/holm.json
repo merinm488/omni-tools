@@ -5,6 +5,7 @@
   "web": {
     "spa": true,
     "inject": {
+      "head": false,
       "analytics": false
     },
     "headers": [
