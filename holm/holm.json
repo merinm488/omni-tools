@@ -11,7 +11,7 @@
       {
         "path": "/*",
         "set": {
-          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: data: https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com https://cdn.jsdelivr.net https://unpkg.com https://staticimgly.com https://cdn-wasm.b-cdn.net; media-src 'self' blob: data:; frame-src 'self' blob: https://ghbtns.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: data: https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com https://cdn.jsdelivr.net https://unpkg.com https://staticimgly.com https://cdn-wasm.b-cdn.net; media-src 'self' blob: data:; frame-src 'self' blob: https://ghbtns.com; object-src 'none'; base-uri 'self'; form-action 'self'"
         }
       }
     ]
