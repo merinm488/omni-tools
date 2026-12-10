@@ -1,7 +1,7 @@
 import { BrowserRouter, useRoutes } from 'react-router-dom';
 import routesConfig from '../config/routesConfig';
 import Navbar from './Navbar';
-import { Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import Loading from './Loading';
 import { CssBaseline, Theme, ThemeProvider } from '@mui/material';
 import { CustomSnackBarProvider } from '../contexts/CustomSnackBarContext';
@@ -15,6 +15,11 @@ import i18n from '../i18n';
 import { UserTypeFilterProvider } from 'providers/UserTypeFilterProvider';
 
 export type Mode = 'dark' | 'light' | 'system';
+
+const HolmFavoritesProvider =
+  import.meta.env.VITE_HOLM_SIGN_IN === 'true'
+    ? lazy(() => import('../providers/HolmFavoritesProvider'))
+    : null;
 
 const AppRoutes = () => {
   const updatedRoutesConfig = [...routesConfig];
@@ -46,6 +51,23 @@ function App() {
     };
   }, []);
 
+  const app = (
+    <UserTypeFilterProvider>
+      <BrowserRouter>
+        <Navbar
+          mode={mode}
+          onChangeMode={() => {
+            setMode((prev) => nextMode(prev));
+            localStorage.setItem('theme', nextMode(mode));
+          }}
+        />
+        <Suspense fallback={<Loading />}>
+          <AppRoutes />
+        </Suspense>
+      </BrowserRouter>
+    </UserTypeFilterProvider>
+  );
+
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider theme={theme}>
@@ -58,20 +80,13 @@ function App() {
           }}
         >
           <CustomSnackBarProvider>
-            <UserTypeFilterProvider>
-              <BrowserRouter>
-                <Navbar
-                  mode={mode}
-                  onChangeMode={() => {
-                    setMode((prev) => nextMode(prev));
-                    localStorage.setItem('theme', nextMode(mode));
-                  }}
-                />
-                <Suspense fallback={<Loading />}>
-                  <AppRoutes />
-                </Suspense>
-              </BrowserRouter>
-            </UserTypeFilterProvider>
+            {HolmFavoritesProvider ? (
+              <Suspense fallback={<Loading />}>
+                <HolmFavoritesProvider>{app}</HolmFavoritesProvider>
+              </Suspense>
+            ) : (
+              app
+            )}
           </CustomSnackBarProvider>
         </SnackbarProvider>
         <ScrollToTopButton />

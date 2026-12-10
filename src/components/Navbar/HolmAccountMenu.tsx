@@ -1,77 +1,28 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import Avatar from '@mui/material/Avatar';
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-
-type Session =
-  | { loginURL: string }
-  | { logoutURL: string; picture: string | null };
+import ListSubheader from '@mui/material/ListSubheader';
+import { useHolmFavorites } from '../../providers/HolmFavoritesProvider';
 
 export default function HolmAccountMenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-  const [signOutError, setSignOutError] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const [choiceAccount, setChoiceAccount] = useState<string | null>(null);
+  const { store, state } = useHolmFavorites();
+  const { session, unavailable, signingOut, signOutError, enabled, busy } =
+    state;
   const buttonId = useId();
   const menuId = useId();
   const open = Boolean(anchor) && (session !== null || unavailable);
-  const signedIn = session && 'logoutURL' in session ? session : null;
+  const signedIn = session && 'accountId' in session ? session : null;
+  const chooseFavorites = signedIn?.accountId === choiceAccount;
   const accountIcon = <AccountCircleOutlinedIcon />;
 
-  useEffect(() => {
-    let pending: AbortController | undefined;
-    async function refresh() {
-      pending?.abort();
-      const controller = new AbortController();
-      pending = controller;
-      try {
-        const response = await fetch('/api/me', {
-          signal: controller.signal,
-          cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('Session request failed');
-        const me: Session = await response.json();
-        if (!controller.signal.aborted) {
-          setSession(me);
-          setUnavailable(false);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setSession(null);
-          setUnavailable(true);
-        }
-      }
-    }
-    function restore(event: PageTransitionEvent) {
-      if (event.persisted) void refresh();
-    }
-    void refresh();
-    window.addEventListener('focus', refresh);
-    window.addEventListener('pageshow', restore);
-    return () => {
-      pending?.abort();
-      window.removeEventListener('focus', refresh);
-      window.removeEventListener('pageshow', restore);
-    };
-  }, []);
-
-  async function signOut(url: string) {
-    setSigningOut(true);
-    setSignOutError(false);
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { Accept: 'application/json' }
-      });
-      if (!response.ok) throw new Error('Sign-out failed');
-      window.location.reload();
-    } catch {
-      setSignOutError(true);
-      setSigningOut(false);
-    }
+  function close() {
+    setChoiceAccount(null);
+    setAnchor(null);
   }
 
   return (
@@ -85,8 +36,8 @@ export default function HolmAccountMenu() {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={(event) => {
-          setSignOutError(false);
-          setAnchor(anchor ? null : event.currentTarget);
+          if (anchor) close();
+          else setAnchor(event.currentTarget);
         }}
       >
         {signedIn?.picture ? (
@@ -109,7 +60,7 @@ export default function HolmAccountMenu() {
       <Menu
         anchorEl={anchor}
         open={open}
-        onClose={() => setAnchor(null)}
+        onClose={close}
         MenuListProps={{ id: menuId, 'aria-labelledby': buttonId }}
       >
         {unavailable && (
@@ -123,11 +74,54 @@ export default function HolmAccountMenu() {
             Sign in
           </MenuItem>
         )}
-        {signedIn && (
+        {signedIn && !enabled && !chooseFavorites && (
           <MenuItem
-            disabled={signingOut}
-            onClick={() => void signOut(signedIn.logoutURL)}
+            disabled={busy || signingOut}
+            onClick={() => setChoiceAccount(signedIn.accountId)}
           >
+            Enable favorites sync…
+          </MenuItem>
+        )}
+        {signedIn && !enabled && chooseFavorites && (
+          <ListSubheader>
+            Only bookmarks sync. This browser’s list stays intact.
+          </ListSubheader>
+        )}
+        {signedIn && !enabled && chooseFavorites && (
+          <MenuItem
+            disabled={busy || signingOut}
+            onClick={() => {
+              store.enable('merge');
+              close();
+            }}
+          >
+            Merge browser favorites
+          </MenuItem>
+        )}
+        {signedIn && !enabled && chooseFavorites && (
+          <MenuItem
+            disabled={busy || signingOut}
+            onClick={() => {
+              store.enable('account');
+              close();
+            }}
+          >
+            Use account favorites only
+          </MenuItem>
+        )}
+        {signedIn && enabled && (
+          <MenuItem
+            disabled={busy || signingOut}
+            onClick={() => {
+              store.disable();
+              close();
+            }}
+          >
+            Turn off sync on this browser
+          </MenuItem>
+        )}
+        {signedIn && (
+          <MenuItem disabled={signingOut} onClick={() => void store.signOut()}>
             {signingOut ? 'Signing out…' : 'Sign out'}
           </MenuItem>
         )}

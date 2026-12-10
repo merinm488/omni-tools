@@ -19,11 +19,7 @@ import { Icon } from '@iconify/react';
 import { getToolCategoryTitle } from '@utils/string';
 import { useTranslation } from 'react-i18next';
 import { FullI18nKey, validNamespaces } from '../i18n';
-import {
-  getBookmarkedToolPaths,
-  isBookmarked,
-  toggleBookmarked
-} from '@utils/bookmark';
+import { useBookmarks } from '@utils/useBookmarks';
 import IconButton from '@mui/material/IconButton';
 import { useUserTypeFilter } from '../providers/UserTypeFilterProvider';
 
@@ -53,9 +49,8 @@ export default function Hero() {
   const theme = useTheme();
   const { selectedUserTypes } = useUserTypeFilter();
   const [filteredTools, setFilteredTools] = useState<DefinedTool[]>(tools);
-  const [bookmarkedToolPaths, setBookmarkedToolPaths] = useState<string[]>(
-    getBookmarkedToolPaths()
-  );
+  const { paths: bookmarkedToolPaths, busy, toggle } = useBookmarks();
+  const isBookmarked = (path: string) => bookmarkedToolPaths.includes(path);
   const navigate = useNavigate();
 
   const exampleTools: ToolInfo[] = [
@@ -202,10 +197,10 @@ export default function Hero() {
                 </Box>
               </Stack>
               <IconButton
+                disabled={busy}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleBookmarked(option.path);
-                  setBookmarkedToolPaths(getBookmarkedToolPaths());
+                  toggle(option.path);
                 }}
               >
                 <Icon
@@ -265,11 +260,10 @@ export default function Hero() {
                 <Typography textAlign={'center'}>{t(tool.label)}</Typography>
                 {bookmarkedToolPaths.length > 0 && (
                   <IconButton
+                    disabled={busy}
                     onClick={(e) => {
                       e.stopPropagation();
-                      const path = tool.url.substring(1);
-                      toggleBookmarked(path);
-                      setBookmarkedToolPaths(getBookmarkedToolPaths());
+                      toggle(tool.url.substring(1));
                     }}
                     size={'small'}
                   >

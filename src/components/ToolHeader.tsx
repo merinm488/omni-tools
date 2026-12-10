@@ -7,7 +7,7 @@ import { Icon, IconifyIcon } from '@iconify/react';
 import { categoriesColors } from '../config/uiConfig';
 import { getToolsByCategory } from '@tools/index';
 import { useEffect, useState } from 'react';
-import { isBookmarked, toggleBookmarked } from '@utils/bookmark';
+import { useBookmarks } from '@utils/useBookmarks';
 import IconButton from '@mui/material/IconButton';
 import { useTranslation } from 'react-i18next';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -96,7 +96,8 @@ export default function ToolHeader({
 }: ToolHeaderProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const [bookmarked, setBookmarked] = useState<boolean>(isBookmarked(path));
+  const { paths, busy, toggle } = useBookmarks();
+  const bookmarked = paths.includes(path);
   return (
     <Box my={4}>
       <ToolBreadcrumb
@@ -117,12 +118,7 @@ export default function ToolHeader({
             <Typography mb={2} fontSize={30} color={'primary'}>
               {title}
             </Typography>
-            <IconButton
-              onClick={(e) => {
-                toggleBookmarked(path);
-                setBookmarked(!bookmarked);
-              }}
-            >
+            <IconButton disabled={busy} onClick={() => toggle(path)}>
               <Icon
                 fontSize={30}
                 color={

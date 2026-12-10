@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { listToolPaths } from './tool-paths.mjs';
 
 const app = new URL('./', import.meta.url);
 const root = new URL('../', app);
@@ -26,7 +27,13 @@ try {
   await copyFile(new URL('LICENSE', root), new URL('omnitools-license.txt', stagedWeb));
   if (signIn) {
     await mkdir(new URL('api/', staging));
-    await copyFile(new URL('session.mjs', app), new URL('api/main.js', staging));
+    const source = await readFile(new URL('session.mjs', app), 'utf8');
+    const handler = source.replace('export function createHandler(', 'function createHandler(');
+    if (handler === source) throw new Error('Expected the exported session handler factory');
+    const paths = await listToolPaths(new URL('src/pages/tools/', root));
+    await writeFile(new URL('api/main.js', staging), handler +
+      '\nconst handler = createHandler(' + JSON.stringify(paths) + ');\n' +
+      'export default { fetch(request, env) { return handler.fetch(request, env); } };\n');
     await copyFile(new URL('holm.json', app), new URL('holm.json', staging));
   }
   await rm(output, { recursive: true, force: true });

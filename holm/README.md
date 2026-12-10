@@ -20,7 +20,20 @@ node holm/build.mjs --enable-sign-in
 holm app validate ./holm-sign-in --spec-v1
 ```
 
-The sign-in build is a separate, ignored package at `holm-sign-in/` and leaves the static package at `holm/` untouched. It adds an avatar menu in the navbar for Holm sign-in and sign-out. After sign-in, the menu button shows the Holm account avatar. A Holm sign-in provider must be enabled on the app host. Tools remain anonymous, bookmarks stay in browser storage, and the app does not upload tool data or favorites. The build also accepts `--omit-unused-onnx-fallback`.
+The sign-in build is a separate, ignored package at `holm-sign-in/` and leaves the static package at `holm/` untouched. It adds an avatar menu in the navbar for Holm sign-in and sign-out. After sign-in, the menu button shows the Holm account avatar. A Holm sign-in provider must be enabled on the app host. Tools remain anonymous. The build also accepts `--omit-unused-onnx-fallback`.
+
+### Opt-in favorites sync
+
+Sign-in alone leaves bookmarks local. In the account menu, choose **Enable favorites sync…**, then:
+
+- **Merge browser favorites** adds the browser’s saved tool IDs to the account list without removing anything.
+- **Use account favorites only** opens the existing account list (or an empty list) without uploading local bookmarks.
+
+Both choices leave the browser-local bookmarks untouched. Enable sync separately on each browser; edits then sync between active sessions on that account, usually within ten seconds. **Turn off sync on this browser** or sign out to return to the unchanged browser-local list. Turning off sync does not erase account favorites or affect other browsers. A previously opted-in browser resumes sync if the same account signs in again.
+
+Only bookmarked tool IDs are stored in Holm’s member-private storage. Files, tool inputs and outputs, history, theme, and language are not part of sync.
+
+Run the API checks with `node --test holm/session.test.mjs`. For the browser checks, deploy the sign-in package to a disposable loopback Holm instance with dev login enabled, then run `node holm/sync.e2e.mjs http://<app>.holm.localhost:<port> <app-id>`. The browser test creates synthetic accounts on that instance; never run dev login on a public node.
 
 ## Packaging details
 
