@@ -1,23 +1,16 @@
-import { getBookmarkedToolPaths } from '../utils/bookmark';
-
-export type MemberSession = {
+type MemberSession = {
   accountId: string;
   logoutURL: string;
   picture: string | null;
 };
 type Session = { loginURL: string } | MemberSession;
 type Edit = { mode: 'edit'; path: string; saved: boolean };
-export type EnableMode = 'merge' | 'account';
-type Change = Edit | { mode: 'merge'; paths: string[] } | { mode: 'account' };
-
-const browserPreference = 'holmFavoritesSync:';
 const sessionChanged = 'holmFavoritesSessionChanged';
 const initial = {
   session: null as Session | null,
   unavailable: false,
   signingOut: false,
   signOutError: false,
-  enabled: false,
   busy: false,
   paths: null as string[] | null,
   error: null as string | null
@@ -38,18 +31,14 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
     favorites?.controller.abort();
     favorites = undefined;
   };
-  const optedIn = (id: string) =>
-    localStorage.getItem(browserPreference + id) === '1';
 
   function setSession(session: Session | null, unavailable = false) {
     const id = account(session)?.accountId;
-    const enabled = id !== undefined && optedIn(id);
-    if (id !== account(state.session)?.accountId || enabled !== state.enabled) {
+    if (id !== account(state.session)?.accountId) {
       abortFavorites();
       update({
         session,
         unavailable,
-        enabled,
         paths: null,
         busy: false,
         error: null
@@ -57,7 +46,7 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
     } else {
       update({ session, unavailable });
     }
-    if (enabled) void request();
+    if (id) void request();
   }
 
   async function refreshSession() {
@@ -86,16 +75,14 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
     void refreshSession();
   }
 
-  async function request(change?: Change) {
+  async function request(change?: Edit) {
     const member = account(state.session);
-    const enabling = change && change.mode !== 'edit';
     if (
       !member ||
       state.signingOut ||
       favorites?.write ||
-      (!change && (!state.enabled || favorites)) ||
-      (enabling && state.enabled) ||
-      (change?.mode === 'edit' && (!state.enabled || state.paths === null))
+      (!change && favorites) ||
+      (change && state.paths === null)
     )
       return;
 
@@ -121,23 +108,9 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
         invalidateSession();
         return;
       }
-      if (!response.ok && response.status !== 409)
-        throw new Error('Sync unavailable');
-      const paths: string[] | null = response.ok
-        ? (await response.json()).paths
-        : null;
-      if (favorites !== operation) return;
-      if (paths === null) {
-        localStorage.removeItem(browserPreference + id);
-        update({
-          enabled: false,
-          paths: null,
-          error: 'Favorites sync is not enabled on this browser.'
-        });
-      } else {
-        if (enabling) localStorage.setItem(browserPreference + id, '1');
-        update({ enabled: true, paths, error: null });
-      }
+      if (!response.ok) throw new Error('Sync unavailable');
+      const { paths }: { paths: string[] } = await response.json();
+      if (favorites === operation) update({ paths, error: null });
     } catch {
       if (favorites === operation && (change || state.paths === null)) {
         update({
@@ -168,13 +141,6 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
       };
       const storageChanged = (event: StorageEvent) => {
         if (event.key === sessionChanged) invalidateSession();
-        else if (
-          event.key === browserPreference + account(state.session)?.accountId ||
-          event.key === null
-        ) {
-          // Even if another tab enabled sync, never apply that decision to another account.
-          setSession(state.session, state.unavailable);
-        }
       };
       void refreshSession();
       const resume = () => {
@@ -198,28 +164,6 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
         window.clearInterval(poll);
       };
     },
-    enable(mode: EnableMode) {
-      void request(
-        mode === 'merge'
-          ? {
-              mode,
-              paths: [
-                ...new Set(
-                  getBookmarkedToolPaths().filter((path) =>
-                    validPaths.has(path)
-                  )
-                )
-              ]
-            }
-          : { mode }
-      );
-    },
-    disable() {
-      const id = account(state.session)?.accountId;
-      if (!id || favorites?.write) return;
-      localStorage.removeItem(browserPreference + id);
-      setSession(state.session);
-    },
     toggle(path: string) {
       if (validPaths.has(path) && state.paths) {
         void request({
@@ -238,7 +182,6 @@ export function createHolmFavoritesStore(validPaths: ReadonlySet<string>) {
       update({
         signingOut: true,
         signOutError: false,
-        enabled: false,
         paths: null,
         busy: false,
         error: null

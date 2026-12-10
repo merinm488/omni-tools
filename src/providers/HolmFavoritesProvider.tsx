@@ -39,14 +39,19 @@ export default function HolmFavoritesProvider({
     if (state.error) enqueueSnackbar(state.error, { variant: 'error' });
   }, [enqueueSnackbar, state.error]);
 
+  const signedIn = state.session && 'accountId' in state.session;
+  // Until the session is known, don't interpret a click as a local edit.
+  const checkingSession = !state.session && !state.unavailable;
   const bookmarks =
-    state.enabled || state.busy
-      ? {
-          paths: state.paths ?? getBookmarkedToolPaths(),
-          busy: state.busy || state.paths === null,
-          toggle: store.toggle
-        }
-      : null;
+    state.signingOut || checkingSession
+      ? { paths: getBookmarkedToolPaths(), busy: true, toggle: store.toggle }
+      : signedIn
+        ? {
+            paths: state.paths ?? [],
+            busy: state.busy || state.paths === null,
+            toggle: store.toggle
+          }
+        : null;
   return (
     <Context.Provider value={store}>
       <SyncedBookmarks.Provider value={bookmarks}>

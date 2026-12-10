@@ -42,7 +42,7 @@ export function createHandler(toolPaths) {
 
       if (request.method === 'GET') {
         const doc = env.holm.app.member.ds.findOne(collection, {});
-        return json({ paths: doc ? readPaths(doc) : null });
+        return json({ paths: doc ? readPaths(doc) : [] });
       }
       if (
         request.headers.get('Content-Type')?.split(';')[0] !==
@@ -59,39 +59,27 @@ export function createHandler(toolPaths) {
       } catch {
         return json({ error: 'Invalid JSON' }, 400);
       }
-      const merge =
-        input?.mode === 'merge' &&
-        Array.isArray(input.paths) &&
-        input.paths.length <= allowed.size &&
-        input.paths.every(validPath);
-      const useAccount = input?.mode === 'account' && input.paths === undefined;
-      const edit =
-        input?.mode === 'edit' &&
-        validPath(input.path) &&
-        typeof input.saved === 'boolean';
-      if (!(merge || useAccount || edit))
+      if (
+        input?.mode !== 'edit' ||
+        !validPath(input.path) ||
+        typeof input.saved !== 'boolean'
+      ) {
         return json({ error: 'Invalid favorites request' }, 400);
+      }
 
       const paths = env.holm.app.member.ds.transaction((tx) => {
         const doc = tx.findOne(collection, {});
-        if (edit && !doc) return null; // No bookmark writes before a successful enable.
         const previous = doc ? readPaths(doc) : [];
-        let next = previous;
-        if (merge) next = [...new Set([...previous, ...input.paths])];
-        if (edit) {
-          if (input.saved && !previous.includes(input.path))
-            next = [input.path, ...previous];
-          if (!input.saved && previous.includes(input.path))
-            next = previous.filter((path) => path !== input.path);
-        }
-        if (!doc) tx.insert(collection, { paths: next });
-        else if (next.length !== previous.length)
+        if (previous.includes(input.path) === input.saved) return previous;
+        const next = input.saved
+          ? [input.path, ...previous]
+          : previous.filter((path) => path !== input.path);
+        if (doc)
           tx.update(collection, { id: doc.id }, { $set: { paths: next } });
+        else tx.insert(collection, { paths: next });
         return next;
       });
-      return paths === null
-        ? json({ error: 'Sync is not enabled' }, 409)
-        : json({ paths });
+      return json({ paths });
     }
   };
 }

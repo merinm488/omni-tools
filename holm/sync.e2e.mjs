@@ -33,10 +33,19 @@ async function signIn(page, account) {
   await page
     .locator('#dev-email')
     .fill(`omni-sync-${marker}-${account}@example.test`);
+  const accountLoaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/favorites') &&
+      response.request().method() === 'GET'
+  );
   await Promise.all([
     page.waitForURL(origin.href, { waitUntil: 'domcontentloaded' }),
     page.locator('.dev-login-form button[type="submit"]').click()
   ]);
+  assert(
+    (await accountLoaded).ok(),
+    'The account list should load automatically'
+  );
   const response = await page.request.get('/api/me');
   assert.equal(response.status(), 200);
   const session = await response.json();
@@ -49,20 +58,6 @@ async function api(page, id, status = 200) {
     headers: { 'X-Omni-Account': id }
   });
   assert.equal(response.status(), status, await response.text());
-  return (await response.json()).paths;
-}
-
-async function enable(page, choice) {
-  await accountMenu(page).click();
-  await item(page, 'Enable favorites sync…').click();
-  const result = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/favorites') &&
-      response.request().method() === 'POST'
-  );
-  await item(page, choice).click();
-  const response = await result;
-  assert(response.ok(), await response.text());
   return (await response.json()).paths;
 }
 
@@ -96,17 +91,26 @@ try {
   );
   await go(a);
   await a.getByText('Join Text', { exact: true }).waitFor();
-  const first = await signIn(a, 'one');
   await accountMenu(a).click();
-  await item(a, 'Enable favorites sync…').waitFor();
+  await item(a, 'Sign in to sync favorites').waitFor();
   assert.equal(
     requests.length,
     0,
-    'Signing in must not read or write favorites'
+    'Signed-out browsing must not contact the favorites API'
   );
-  assert.equal(await api(a, first), null);
+  const first = await signIn(a, 'one');
+  assert.deepEqual(await api(a, first), []);
+  assert(
+    requests.every((request) => request.method() === 'GET'),
+    'Signing in must not write any favorites'
+  );
+  await a.getByText('Prettify JSON', { exact: true }).waitFor();
+  assert.equal(await a.getByText('Join Text', { exact: true }).count(), 0);
+  await accountMenu(a).click();
+  await item(a, 'Sign out').waitFor();
+  assert.equal(await a.getByRole('menuitem').count(), 1);
   await a.keyboard.press('Escape');
-  assert.deepEqual(await enable(a, 'Merge browser favorites'), ['string/join']);
+  assert.deepEqual(await toggle(a, 'list/duplicate'), ['list/duplicate']);
   assert.equal(
     await a.evaluate(() => localStorage.getItem('bookmarkedTools')),
     'string/join'
@@ -117,17 +121,19 @@ try {
     localStorage.setItem('bookmarkedTools', 'json/minify')
   );
   assert.equal(await signIn(b, 'one'), first);
-  assert.deepEqual(await enable(b, 'Use account favorites only'), [
-    'string/join'
+  await b.getByText('Duplicate', { exact: true }).waitFor();
+  assert.deepEqual(await toggle(b, 'json/stringify'), [
+    'json/stringify',
+    'list/duplicate'
   ]);
-  assert.deepEqual(await toggle(a, 'list/duplicate'), [
-    'list/duplicate',
-    'string/join'
-  ]);
-  await b.bringToFront();
-  await b.getByText('Duplicate', { exact: true }).waitFor({ timeout: 20000 });
-  assert.deepEqual(await toggle(b, 'list/duplicate'), ['string/join']);
-  assert.deepEqual(await api(a, first), ['string/join']);
+  await go(a);
+  await a.getByText('Duplicate', { exact: true }).waitFor();
+  assert.deepEqual(await toggle(b, 'list/duplicate'), ['json/stringify']);
+  await a.bringToFront();
+  await a
+    .getByText('Duplicate', { exact: true })
+    .waitFor({ state: 'hidden', timeout: 20000 });
+  assert.deepEqual(await api(a, first), ['json/stringify']);
   assert.equal(
     await b.evaluate(() => localStorage.getItem('bookmarkedTools')),
     'json/minify'
@@ -149,21 +155,16 @@ try {
   const second = await signIn(a, 'two');
   assert.notEqual(second, first);
   assert.equal(await api(a, first, 403), undefined);
-  assert.deepEqual(await enable(a, 'Use account favorites only'), []);
+  assert.deepEqual(await api(a, second), []);
   await a.getByText('Prettify JSON', { exact: true }).waitFor();
   assert.equal(await a.getByText('Join Text', { exact: true }).count(), 0);
-  assert.deepEqual(await api(b, first), ['string/join']);
-  await go(b);
-  await accountMenu(b).click();
-  await item(b, 'Turn off sync on this browser').click();
-  await b.getByText('Minify JSON', { exact: true }).waitFor();
-  assert.deepEqual(await api(b, first), ['string/join']);
+  assert.deepEqual(await api(b, first), ['json/stringify']);
   assert.equal(
     await a.evaluate(() => localStorage.getItem('bookmarkedTools')),
     'string/join'
   );
   console.log(
-    'Holm sync passed: no pre-opt-in request, merge, account only, two-browser add/remove, sign-out, and account isolation.'
+    'Holm sync passed: automatic account favorites, no upload on sign-in, two-browser add/remove, sign-out, and account isolation.'
   );
 } finally {
   await browser.close();

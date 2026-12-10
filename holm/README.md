@@ -22,14 +22,11 @@ holm app validate ./holm-sign-in --spec-v1
 
 The sign-in build is a separate, ignored package at `holm-sign-in/` and leaves the static package at `holm/` untouched. It adds an avatar menu in the navbar for Holm sign-in and sign-out. After sign-in, the menu button shows the Holm account avatar. A Holm sign-in provider must be enabled on the app host. Tools remain anonymous. The build also accepts `--omit-unused-onnx-fallback`.
 
-### Opt-in favorites sync
+### Account favorites
 
-Sign-in alone leaves bookmarks local. In the account menu, choose **Enable favorites sync…**, then:
+Choose **Sign in to sync favorites** from the avatar menu. While signed in, OmniTools shows the account’s favorites and syncs bookmark adds and removals across devices automatically. Changes usually show up on other active devices within ten seconds.
 
-- **Merge browser favorites** adds the browser’s saved tool IDs to the account list without removing anything.
-- **Use account favorites only** opens the existing account list (or an empty list) without uploading local bookmarks.
-
-Both choices leave the browser-local bookmarks untouched. Enable sync separately on each browser; edits then sync between active sessions on that account, usually within ten seconds. **Turn off sync on this browser** or sign out to return to the unchanged browser-local list. Turning off sync does not erase account favorites or affect other browsers. A previously opted-in browser resumes sync if the same account signs in again.
+Signing in never uploads, merges, or replaces existing browser-local bookmarks. Signing out brings back the browser’s own favorites, unchanged. Account favorites saved by earlier versions are still available.
 
 Only bookmarked tool IDs are stored in Holm’s member-private storage. Files, tool inputs and outputs, history, theme, and language are not part of sync.
 

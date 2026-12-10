@@ -64,7 +64,7 @@ async function favorites(node, id, body, expected = id) {
 const favoritesPaths = async (...args) =>
   (await (await favorites(...args)).json()).paths;
 
-test('session lookup is private, read-only and does not create a sync record', async () => {
+test('sign-in and reading an empty list do not create a favorites record', async () => {
   const node = fakeNode();
   const guest = await handler.fetch(request('/api/me'), node.env());
   const member = await handler.fetch(request('/api/me'), node.env('a'));
@@ -80,53 +80,42 @@ test('session lookup is private, read-only and does not create a sync record', a
       .status,
     405
   );
-  assert.equal(
-    (await favorites(node, 'a', { mode: 'edit', path: paths[0], saved: true }))
-      .status,
-    409
+  assert.deepEqual(await favoritesPaths(node, 'a'), []);
+  assert.deepEqual(
+    await favoritesPaths(node, 'a', {
+      mode: 'edit',
+      path: paths[0],
+      saved: false
+    }),
+    []
   );
-  assert.equal(await favoritesPaths(node, 'a'), null);
   assert.equal(node.writes(), 0);
 });
 
-test('explicit opt-in preserves account favorites and member isolation', async () => {
+test('bookmark changes are scoped to the signed-in member; bulk import is not accepted', async () => {
   const node = fakeNode();
-  assert.equal((await favorites(node, null)).status, 401);
-  assert.deepEqual(
-    await favoritesPaths(node, 'a', {
-      mode: 'merge',
-      paths: [paths[0], paths[0]]
-    }),
-    [paths[0]]
-  );
-  assert.deepEqual(await favoritesPaths(node, 'a', { mode: 'account' }), [
-    paths[0]
-  ]);
-  assert.deepEqual(
-    await favoritesPaths(node, 'a', { mode: 'merge', paths: [paths[1]] }),
-    paths.slice(0, 2)
-  );
+  const edit = { mode: 'edit', path: paths[0], saved: true };
+  assert.equal((await favorites(node, null, edit)).status, 401);
+  assert.deepEqual(await favoritesPaths(node, 'a', edit), [paths[0]]);
+  assert.deepEqual(await favoritesPaths(node, 'a'), [paths[0]]);
   assert.equal((await favorites(node, 'b', undefined, 'a')).status, 403);
+  assert.equal((await favorites(node, 'b', edit, 'a')).status, 403);
+  assert.deepEqual(await favoritesPaths(node, 'b'), []);
   assert.equal(
-    (await favorites(node, 'b', { mode: 'account' }, 'a')).status,
-    403
-  );
-  assert.equal(await favoritesPaths(node, 'b'), null);
-  assert.equal(
-    (await favorites(node, 'a', { mode: 'merge', paths: ['secret'] })).status,
+    (await favorites(node, 'a', { mode: 'merge', paths })).status,
     400
   );
   assert.equal(
-    (await favorites(node, 'a', { mode: 'edit', path: 'secret', saved: true }))
-      .status,
+    (await favorites(node, 'a', { ...edit, path: 'secret' })).status,
     400
   );
-  assert.deepEqual(await favoritesPaths(node, 'a'), paths.slice(0, 2));
+  assert.deepEqual(await favoritesPaths(node, 'a'), [paths[0]]);
+  assert.equal(node.writes(), 1);
 });
 
 test('edits are idempotent, and editing one ID preserves other changes', async () => {
   const node = fakeNode();
-  await favorites(node, 'a', { mode: 'merge', paths: [paths[0]] });
+  await favorites(node, 'a', { mode: 'edit', path: paths[0], saved: true });
   await favorites(node, 'a', { mode: 'edit', path: paths[1], saved: true });
   await favorites(node, 'a', { mode: 'edit', path: paths[2], saved: true });
   await favorites(node, 'a', { mode: 'edit', path: paths[0], saved: false });
