@@ -66,7 +66,7 @@ export default function HolmAccountMenu() {
         )}
         {session && 'loginURL' in session && (
           <MenuItem component="a" href={session.loginURL}>
-            Sign in to sync favorites
+            Sign In
           </MenuItem>
         )}
         {signedIn && (

@@ -24,7 +24,7 @@ The sign-in build is a separate, ignored package at `holm-sign-in/` and leaves t
 
 ### Account favorites
 
-Choose **Sign in to sync favorites** from the avatar menu. While signed in, OmniTools shows the account’s favorites and syncs bookmark adds and removals across devices automatically. Changes usually show up on other active devices within ten seconds.
+Choose **Sign In** from the avatar menu. While signed in, OmniTools shows the account’s favorites and syncs bookmark adds and removals across devices automatically. Changes usually show up on other active devices within ten seconds.
 
 Signing in never uploads, merges, or replaces existing browser-local bookmarks. Signing out brings back the browser’s own favorites, unchanged. Account favorites saved by earlier versions are still available.
 

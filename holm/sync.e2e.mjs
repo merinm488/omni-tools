@@ -92,7 +92,7 @@ try {
   await go(a);
   await a.getByText('Join Text', { exact: true }).waitFor();
   await accountMenu(a).click();
-  await item(a, 'Sign in to sync favorites').waitFor();
+  await item(a, 'Sign In').waitFor();
   assert.equal(
     requests.length,
     0,
